@@ -1,6 +1,6 @@
 #include "mqtt_client_interface.h"
 #include "system_interface.h"
-#include "tuya_cacert.h"
+#include "./include/tuya_cacert.h"
 #include "tuya_error_code.h"
 #include "tuya_log.h"
 #include "tuyalink_core.h"
@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <syslog.h>
-#include "../include/tuya.h"
+#include "./include/tuya.h"
 
 static char *parse_action_text(const char *json_str) {
   if (!json_str)
@@ -54,25 +54,22 @@ static void action_log(const char *filename, const char *text) {
 }
 
 static void on_connected(tuya_mqtt_context_t *context, void *user_data) {
-  TY_LOGI("on connected");
+  syslog(LOG_USER | LOG_INFO, "connected");
 }
 
 static void on_disconnect(tuya_mqtt_context_t *context, void *user_data) {
-  TY_LOGI("on disconnect");
+  syslog(LOG_USER | LOG_INFO, "disconnected");
 }
 
 static void on_messages(tuya_mqtt_context_t *context, void *user_data,
                         const tuyalink_message_t *msg) {
-  TY_LOGI("on message id:%s, type:%d, code:%d", msg->msgid, msg->type,
-          msg->code);
   if (msg->type == THING_TYPE_ACTION_EXECUTE) {
     char *text = parse_action_text(msg->data_string);
     if (text) {
-      TY_LOGI("action received parameter: %s", text);
       syslog(LOG_USER | LOG_INFO, "action received parameter: %s", text);
       action_log("tuya_action.log", text);
     } else {
-      TY_LOGI("failed to parse action text");
+      syslog(LOG_USER | LOG_INFO, "failed to parse action message");
     }
   }
 }

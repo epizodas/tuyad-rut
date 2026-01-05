@@ -1,12 +1,12 @@
 #include <argp.h>
-#include "../include/argument.h"
+#include "./include/argument.h"
 
 static struct argp_option options[] = {
     {"device_id", 'i', "DEVICE_ID", 0, "Device ID"},
     {"device_secret", 's', "DEVICE_SECRET", 0, "Device Secret"},
     {"product_id", 'p', "PRODUCT_ID", 0, "Product ID"},
-    {"daemon", 'd', 0, 0, "Run program as a daemon {default: false}"},
-    {0}};
+    {0}
+};
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state) {
   arguments *arguments = state->input;
@@ -19,9 +19,6 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
     break;
   case 'p':
     arguments->product_id = arg;
-    break;
-  case 'd':
-    arguments->daemon = true;
     break;
   case ARGP_KEY_END:
     if (!arguments->device_id || !arguments->device_secret ||
@@ -36,8 +33,8 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
 }
 
 static char doc[] =
-    "Log Program - a program that periodically logs current system devices "
-    "information and sends it to Tuya virtual device";
+    "tuyad - a program that periodically checks current system devices "
+    "information and logs it to Tuya virtual device";
 
 static struct argp argp = {options, parse_opt, "", doc};
 

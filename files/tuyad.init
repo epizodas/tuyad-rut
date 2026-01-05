@@ -1,0 +1,40 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+
+start_service() {
+    local enabled
+
+    config_load 'tuyad'
+    config_get enabled tuyad_sct 'enable' '0'
+        
+    config_get dev_id     device 'deviceId'
+    config_get dev_secret device 'deviceSecret'
+    config_get prod_id    device 'productId'
+
+	if [ "$enabled" -eq 1 ]; then
+        if [ -z "$dev_id" ] || [ -z "$dev_secret" ] || [ -z "$prod_id" ]; then
+            return 1
+        fi
+	    procd_open_instance
+	    
+        procd_set_param command /usr/bin/tuyad -i "$dev_id" -s "$dev_secret" -p "$prod_id"
+		procd_set_param file /etc/config/tuyad
+        
+        procd_set_param respawn ${respawn_threshold:-3600} ${respawn_timeout:-5} ${respawn_retry:-5}
+        
+        procd_set_param stdout 1
+        procd_set_param stderr 1
+        
+        procd_close_instance
+    fi
+}
+
+service_triggers() {
+	procd_add_reload_trigger "tuyad"
+}
+
+reload_service() {
+	stop
+	start
+}

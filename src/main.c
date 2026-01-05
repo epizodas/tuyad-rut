@@ -1,17 +1,16 @@
 #include "tuyalink_core.h"
 
 #include <stdlib.h>
+#include <string.h>
 #include <syslog.h>
 #include <unistd.h>
-#include <string.h>
 #include <signal.h>
 #include <time.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include "../include/argument.h"
-#include "../include/become_daemon.h"
-#include "../include/util.h"
-#include "../include/tuya.h"
+#include "./include/argument.h"
+#include "./include/util.h"
+#include "./include/tuya.h"
 
 volatile sig_atomic_t stop = 0;
 
@@ -38,26 +37,18 @@ int main(int argc, char *argv[])
 {
   sig_handler();
 
-  arguments arguments;
-  memset(&arguments, 0, sizeof(arguments));
-  arguments.daemon = false;
+  arguments args;
+  memset(&args, 0, sizeof(arguments));
 
-  // add check for empty args
-  if (handle_args(argc, argv, 0, 0, &arguments) != 0){
+  if (handle_args(argc, argv, 0, 0, &args) != 0){
     return EXIT_FAILURE;
-  }
-
-  if (arguments.daemon) {
-    if (become_daemon(0) != 0) {
-      return EXIT_FAILURE;
-    }
   }
 
   const char *LOGNAME = "TUYAD_LOG";
   openlog(LOGNAME, LOG_PID, LOG_USER);
   syslog(LOG_USER | LOG_INFO, "started");
 
-  tuya_mqtt_context_t *client = init_tuya(arguments.device_id, arguments.device_secret); 
+  tuya_mqtt_context_t *client = init_tuya(args.device_id, args.device_secret); 
   if (!client){
     return EXIT_FAILURE;
   }
