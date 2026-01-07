@@ -6,11 +6,10 @@ start_service() {
     local enabled
 
     config_load 'tuyad'
-    config_get enabled tuyad_sct 'enable' '0'
-        
-    config_get dev_id     device 'deviceId'
-    config_get dev_secret device 'deviceSecret'
-    config_get prod_id    device 'productId'
+    config_get enabled tuyad 'enable' '0'
+    config_get dev_id tuyad 'deviceId'
+    config_get dev_secret tuyad 'deviceSecret'
+    config_get prod_id tuyad 'productId'
 
 	if [ "$enabled" -eq 1 ]; then
         if [ -z "$dev_id" ] || [ -z "$dev_secret" ] || [ -z "$prod_id" ]; then
