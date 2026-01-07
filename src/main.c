@@ -1,5 +1,4 @@
 #include "tuyalink_core.h"
-
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
@@ -8,9 +7,11 @@
 #include <time.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <libubus.h>
 #include "./include/argument.h"
 #include "./include/util.h"
 #include "./include/tuya.h"
+#include "./include/system_info.h"
 
 volatile sig_atomic_t stop = 0;
 
@@ -44,12 +45,21 @@ int main(int argc, char *argv[])
     return EXIT_FAILURE;
   }
 
+  struct ubus_context *ctx = ubus_connect(NULL);
+  if (!ctx) {
+    syslog(LOG_USER | LOG_ERR, "ubus_connect failed");
+    return EXIT_FAILURE;
+  }
+
   const char *LOGNAME = "TUYAD_LOG";
   openlog(LOGNAME, LOG_PID, LOG_USER);
   syslog(LOG_USER | LOG_INFO, "started");
 
   tuya_mqtt_context_t *client = init_tuya(args.device_id, args.device_secret); 
   if (!client){
+    syslog(LOG_USER | LOG_ERR, "init_tuya failed");
+    ubus_free(ctx);
+    closelog();
     return EXIT_FAILURE;
   }
 
@@ -59,12 +69,16 @@ int main(int argc, char *argv[])
 
     if (now - last_report >= 60) {
       last_report = now;
-      collect_and_send(client);
+
+      char *mesg = json_message(get_system_info(ctx));
+      send_data(client, mesg);
+      free(mesg);
     }
     tuya_mqtt_loop(client);
     usleep(10000);
   }
-  free_client(client);
-  free(client);
+  ubus_free(ctx);
+  free_client(&client);
+  closelog();
   return 0;
 }

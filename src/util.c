@@ -1,33 +1,22 @@
-#include "tuyalink_core.h"
 #include "cJSON.h"
-#include <libubus.h>
 #include <stdlib.h>
 #include <syslog.h>
-
 #include "./include/system_info.h"
-#include "./include/tuya.h"
 
-void collect_and_send(tuya_mqtt_context_t *client) {
-
-  struct ubus_context *ctx = ubus_connect(NULL);
-
-  if (!ctx) {
-    syslog(LOG_USER | LOG_ERR, "ubus_connect failed");
-    return;
+char *json_message(SysData sysdata){
+  cJSON *json = cJSON_CreateObject();
+  if (!json){
+    syslog(LOG_USER | LOG_INFO, "failed at cJSON_CreateObject()");
+    return NULL;
   }
-
-  cJSON *root = cJSON_CreateObject();
-  cJSON *system_info = get_system_info(ctx);
-
-  if (system_info)
-    cJSON_AddItemToObject(root, "system_info", system_info);
-
-  char *msg = cJSON_PrintUnformatted(root);
-  if (msg) {
-    send_data(client, msg);
-    free(msg);
+  cJSON_AddNumberToObject(json, "uptime", (double)sysdata.uptime);
+  cJSON_AddNumberToObject(json, "memory_total", (double)sysdata.memtotal);
+  cJSON_AddNumberToObject(json, "memory_free", (double)sysdata.memfree);
+  char *msg = cJSON_PrintUnformatted(json);
+  cJSON_Delete(json);
+  if (!msg){
+    syslog(LOG_USER | LOG_INFO, "failed at cJSON_PrintUnformatted()");
+    return NULL;
   }
-
-  cJSON_Delete(root);
-  ubus_free(ctx);
+  return msg;
 }

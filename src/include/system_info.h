@@ -5,5 +5,5 @@ typedef struct{
   unsigned long memtotal;
   unsigned long memfree;
 }SysData;
-cJSON *get_system_info(struct ubus_context *ctx);
+SysData get_system_info(struct ubus_context *ctx);
 #endif

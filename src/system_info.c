@@ -2,6 +2,7 @@
 #include <libubus.h>
 #include "cJSON.h"
 #include <stdlib.h>
+#include <syslog.h>
 #include "./include/system_info.h"
 
 enum {
@@ -48,23 +49,13 @@ static void board_cb(struct ubus_request *req, int type,
   }
 }
 
-cJSON *get_system_info(struct ubus_context *ctx) {
+SysData get_system_info(struct ubus_context *ctx) {
   uint32_t id;
   SysData sysdata = {0};
-  cJSON *sys_obj = cJSON_CreateObject();
-
-  if (!sys_obj)
-    return NULL;
-
   if (ubus_lookup_id(ctx, "system", &id) ||
       ubus_invoke(ctx, id, "info", NULL, board_cb, &sysdata, 3000)) {
-    cJSON_Delete(sys_obj);
-    return NULL;
+    syslog(LOG_USER | LOG_ERR, "failed to gather data through ubus");
+    return sysdata;
   }
-
-  cJSON_AddNumberToObject(sys_obj, "uptime", (double)sysdata.uptime);
-  cJSON_AddNumberToObject(sys_obj, "memory_total", (double)sysdata.memtotal);
-  cJSON_AddNumberToObject(sys_obj, "memory_free", (double)sysdata.memfree);
-
-  return sys_obj;
+  return sysdata;
 }

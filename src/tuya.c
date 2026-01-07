@@ -74,12 +74,13 @@ static void on_messages(tuya_mqtt_context_t *context, void *user_data,
   }
 }
 
-void free_client(tuya_mqtt_context_t *client) {
-  if (!client) return;
+void free_client(tuya_mqtt_context_t **client) {
+  if (!client || !*client) return;
   tuya_mqtt_disconnect(client);
   tuya_mqtt_deinit(client);
-  syslog(LOG_USER | LOG_INFO, "tuya client disconnected");
-  closelog();
+  free(client);
+  *client = NULL;
+  syslog(LOG_USER | LOG_INFO, "tuya client disconnected and memory freed");
 }
 
 tuya_mqtt_context_t *init_tuya(char *device_id, char *device_secret) {
@@ -100,17 +101,16 @@ tuya_mqtt_context_t *init_tuya(char *device_id, char *device_secret) {
                                           .on_connected = on_connected,
                                           .on_disconnect = on_disconnect,
                                           .on_messages = on_messages});
-  if (ret != OPRT_OK) {
-    syslog(LOG_USER | LOG_ERR, "tuya_mqtt_init failed: %d", ret);
-    free_client(client);
+  if(ret != OPRT_OK){
+    syslog(LOG_USER | LOG_ERR, "tuya_mqtt_init failed with error %d", ret);
     free(client);
     return NULL;
   }
 
   ret = tuya_mqtt_connect(client);
   if (ret != OPRT_OK) {
-    syslog(LOG_USER | LOG_ERR, "tuya_mqtt_connect failed: %d", ret);
-    free_client(client);
+    syslog(LOG_USER | LOG_ERR, "tuya_mqtt_connect failed with error %d", ret);
+    tuya_mqtt_deinit(client); 
     free(client);
     return NULL;
   }
