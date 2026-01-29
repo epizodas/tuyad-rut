@@ -1,7 +1,5 @@
 #include <libubox/blobmsg_json.h>
 #include <libubus.h>
-#include "cJSON.h"
-#include <stdlib.h>
 #include <syslog.h>
 #include "./include/system_info.h"
 

@@ -1,11 +1,11 @@
 CFLAGS += -I. -I./include -Wall -Wextra
-TARGET := tuyad
+TARGET := tuyad-esp
 SRC_DIR = src
 OBJ_DIR = obj
 SRCS = $(wildcard $(SRC_DIR)/*.c)
 OBJS = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
 
-LIBS = -llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -largp -lblobmsg_json -lubox -lubus
+LIBS = -llink_core -lmiddleware_implementation -largp -lplatform_port -lutils_modules -lblobmsg_json -lubox -lubus
 
 all: $(TARGET)
 

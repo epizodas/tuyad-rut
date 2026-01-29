@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
 
-PKG_NAME:=tuyad
+PKG_NAME:=tuyad-esp
 PKG_RELEASE:=1
 PKG_VERSION:=1.0.0
 
@@ -8,15 +8,15 @@ include $(INCLUDE_DIR)/package.mk
 
 PKG_BUILD_DEPENDS:=argp-standalone
 
-define Package/tuyad
+define Package/tuyad-esp
 	SECTION:=utils
 	CATEGORY:=Utilities
-	TITLE:=Tuya Daemon
+	TITLE:=Tuya esp ubus daemon
 	DEPENDS:=+tuya-iot-core-sdk +libubus +libubox +libblobmsg-json
 endef
 
-define Package/tuyad/description
-	Daemon type program that periodically sends system data to Tuya
+define Package/tuyad-esp/description
+	Daemon program that waits for actions from Tuya and gets data from ESP-Monitor ubus program
 endef
 
 define Build/Prepare
@@ -32,23 +32,14 @@ define Build/Compile
 		LDFLAGS="$(TARGET_LDFLAGS)"
 endef
 
-define Package/tuyad/install
+define Package/tuyad-esp/install
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_DIR) $(1)/etc/init.d
 	
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/tuyad $(1)/usr/bin
-	$(INSTALL_BIN) ./files/tuyad.init $(1)/etc/init.d/tuyad
-	$(INSTALL_CONF) ./files/tuyad.config $(1)/etc/config/tuyad
-	
-	$(INSTALL_DIR) $(1)/usr/lib/lua/api/services
-	$(INSTALL_DATA) ./files/usr/lib/lua/api/services/tuyad.lua $(1)/usr/lib/lua/api/services/tuyad.lua
-	
-	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
-	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/tuyad.json $(1)/usr/share/rpcd/acl.d/tuyad.json
-	
-	$(INSTALL_DIR) $(1)/usr/share/vuci/path.d
-	$(INSTALL_DATA) ./files/usr/share/vuci/path.d/tuyad.json $(1)/usr/share/vuci/path.d/tuyad.json
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/tuyad-esp $(1)/usr/bin
+	$(INSTALL_BIN) ./files/tuyad-esp.init $(1)/etc/init.d/tuyad-esp
+	$(INSTALL_CONF) ./files/tuyad-esp.config $(1)/etc/config/tuyad-esp
 endef
 
-$(eval $(call BuildPackage,tuyad))
+$(eval $(call BuildPackage,tuyad-esp))

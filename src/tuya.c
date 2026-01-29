@@ -3,55 +3,17 @@
 #include "./include/tuya_cacert.h"
 #include "tuya_error_code.h"
 #include "tuya_log.h"
-#include "tuyalink_core.h"
 
+#include <libubox/blobmsg_json.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <syslog.h>
 #include "./include/tuya.h"
+#include "./include/esp_ubus.h"
+#include "./include/util.h"
+#include "./include/context.h"
 
-static char *parse_action_text(const char *json_str) {
-  if (!json_str)
-    return NULL;
-
-  cJSON *root = cJSON_Parse(json_str);
-  if (!root)
-    return NULL;
-
-  cJSON *params = cJSON_GetObjectItem(root, "inputParams");
-  if (!cJSON_IsObject(params)) {
-    cJSON_Delete(root);
-    return NULL;
-  }
-
-  cJSON *text = cJSON_GetObjectItem(params, "text");
-  if (!cJSON_IsString(text)) {
-    cJSON_Delete(root);
-    return NULL;
-  }
-  static char result[1024];
-  result[0] = '\0';
-  strncpy(result, text->valuestring, sizeof(result) - 1);
-  result[sizeof(result) - 1] = '\0';
-  cJSON_Delete(root);
-  return result;
-}
-
-static void action_log(const char *filename, const char *text) {
-  if (!filename || !text)
-    return;
-
-  char path[256];
-  snprintf(path, sizeof(path), "/tmp/%s", filename);
-
-  FILE *file = fopen(path, "a+");
-  if (!file) {
-    syslog(LOG_USER | LOG_INFO, "failed to open file at %s", path);
-    return;
-  }
-  fprintf(file, "%s\n", text);
-  fclose(file);
-}
+static app_context *g_app_ptr = NULL;
 
 static void on_connected(tuya_mqtt_context_t *context, void *user_data) {
   syslog(LOG_USER | LOG_INFO, "connected");
@@ -63,32 +25,46 @@ static void on_disconnect(tuya_mqtt_context_t *context, void *user_data) {
 
 static void on_messages(tuya_mqtt_context_t *context, void *user_data,
                         const tuyalink_message_t *msg) {
+  app_context *app = g_app_ptr;
+
+  if (app == NULL) {
+    syslog(LOG_ERR, "global app context is NULL");
+    return;
+  }
+
   if (msg->type == THING_TYPE_ACTION_EXECUTE) {
-    char *text = parse_action_text(msg->data_string);
-    if (text) {
-      syslog(LOG_USER | LOG_INFO, "action received parameter: %s", text);
-      action_log("tuya_action.log", text);
+    char method_name[64];
+    struct blob_buf b = {0};
+    blob_buf_init(&b, 0);
+
+    if (parse_action_to_blob(&b, method_name, sizeof(method_name),
+                             msg->data_string) == 0) {
+      call_esp_monitor(app->ubus_ctx, app->ubus_path, method_name, b.head, app);
     } else {
-      syslog(LOG_USER | LOG_INFO, "failed to parse action message");
+      syslog(LOG_ERR, "failed to parse action JSON: %s", msg->data_string);
     }
+
+    blob_buf_free(&b);
   }
 }
 
 void free_client(tuya_mqtt_context_t **client) {
   if (!client || !*client) return;
-  tuya_mqtt_disconnect(client);
-  tuya_mqtt_deinit(client);
-  free(client);
+  tuya_mqtt_disconnect(*client);
+  tuya_mqtt_deinit(*client);
+  free(*client);
   *client = NULL;
   syslog(LOG_USER | LOG_INFO, "tuya client disconnected and memory freed");
 }
 
-tuya_mqtt_context_t *init_tuya(char *device_id, char *device_secret) {
+tuya_mqtt_context_t *init_tuya(app_context *app, char *device_id, char *device_secret) {
   int ret = OPRT_OK;
   tuya_mqtt_context_t *client = malloc(sizeof(tuya_mqtt_context_t));
   if (!client)
     return NULL;
-
+  
+  g_app_ptr = app;
+  
   ret = tuya_mqtt_init(
       client, &(const tuya_mqtt_config_t){.host = "m1.tuyacn.com",
                                           .port = 8883,
@@ -100,7 +76,8 @@ tuya_mqtt_context_t *init_tuya(char *device_id, char *device_secret) {
                                           .timeout_ms = 2000,
                                           .on_connected = on_connected,
                                           .on_disconnect = on_disconnect,
-                                          .on_messages = on_messages});
+                                          .on_messages = on_messages
+                                        });
   if(ret != OPRT_OK){
     syslog(LOG_USER | LOG_ERR, "tuya_mqtt_init failed with error %d", ret);
     free(client);
@@ -120,6 +97,6 @@ tuya_mqtt_context_t *init_tuya(char *device_id, char *device_secret) {
 
 void send_data(tuya_mqtt_context_t *client, char *msg) {
   tuyalink_thing_property_report(client, NULL, msg);
-  syslog(LOG_USER | LOG_INFO, "message sent: %s", msg);
+  syslog(LOG_USER | LOG_INFO, "message sent to tuya: %s", msg);
   return;
 }

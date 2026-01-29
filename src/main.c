@@ -1,17 +1,11 @@
-#include "tuyalink_core.h"
 #include <stdlib.h>
-#include <string.h>
 #include <syslog.h>
-#include <unistd.h>
 #include <signal.h>
-#include <time.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <libubus.h>
 #include "./include/argument.h"
-#include "./include/util.h"
 #include "./include/tuya.h"
-#include "./include/system_info.h"
+#include "./include/context.h"
 
 volatile sig_atomic_t stop = 0;
 
@@ -41,7 +35,7 @@ int main(int argc, char *argv[])
   arguments args;
   memset(&args, 0, sizeof(arguments));
 
-  if (handle_args(argc, argv, 0, 0, &args) != 0){
+  if (handle_args(argc, argv, 0, 0, &args) != 0) {
     return EXIT_FAILURE;
   }
 
@@ -51,34 +45,35 @@ int main(int argc, char *argv[])
     return EXIT_FAILURE;
   }
 
+  app_context *app = calloc(1, sizeof(app_context));
+  app->ubus_ctx = ctx;
+  app->ubus_path = "esp-monitor";
+
   const char *LOGNAME = "TUYAD_LOG";
   openlog(LOGNAME, LOG_PID, LOG_USER);
   syslog(LOG_USER | LOG_INFO, "started");
 
-  tuya_mqtt_context_t *client = init_tuya(args.device_id, args.device_secret); 
-  if (!client){
+  tuya_mqtt_context_t *client =
+      init_tuya(app, args.device_id, args.device_secret);
+
+  if (!client) {
     syslog(LOG_USER | LOG_ERR, "init_tuya failed");
     ubus_free(ctx);
     closelog();
     return EXIT_FAILURE;
   }
 
+  app->tuya_client = client;
+
   while (!stop) {
-    static time_t last_report = 0;
-    time_t now = time(NULL);
-
-    if (now - last_report >= 60) {
-      last_report = now;
-
-      char *mesg = json_message(get_system_info(ctx));
-      send_data(client, mesg);
-      free(mesg);
-    }
     tuya_mqtt_loop(client);
+    ubus_handle_event(ctx);
     usleep(10000);
   }
+
   ubus_free(ctx);
   free_client(&client);
+  free(app);
   closelog();
   return 0;
 }
