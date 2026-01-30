@@ -20,9 +20,8 @@ define Package/tuyad-esp/description
 endef
 
 define Build/Prepare
-	mkdir -p $(PKG_BUILD_DIR)/src
-	$(CP) ./src/* $(PKG_BUILD_DIR)/src/
-	mv $(PKG_BUILD_DIR)/src/Makefile $(PKG_BUILD_DIR)/Makefile
+	mkdir -p $(PKG_BUILD_DIR)
+	$(CP) ./src/* $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile

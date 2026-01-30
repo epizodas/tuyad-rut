@@ -1,22 +1,23 @@
 CFLAGS += -I. -I./include -Wall -Wextra
 TARGET := tuyad-esp
-SRC_DIR = src
-OBJ_DIR = obj
-SRCS = $(wildcard $(SRC_DIR)/*.c)
-OBJS = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
+OBJ_DIR = build
+SRCS = $(wildcard *.c)
+OBJS = $(patsubst %.c, $(OBJ_DIR)/%.o, $(SRCS))
 
 LIBS = -llink_core -lmiddleware_implementation -largp -lplatform_port -lutils_modules -lblobmsg_json -lubox -lubus
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CC) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
+	$(CC) $(OBJS) -o $@ $(LDFLAGS) $(LIBS)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+$(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(OBJ_DIR):
 	mkdir -p $(OBJ_DIR)
 
 clean:
-	$(RM) -f $(TARGET) $(OBJS)
+	$(RM) -rf $(TARGET) $(OBJ_DIR)
+
+.PHONY: all clean
